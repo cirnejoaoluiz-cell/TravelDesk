@@ -57,12 +57,15 @@ export interface Segment {
   minutes: number;
 }
 
-export type WorkoutKind = 'musculacao' | 'esteira' | 'futebol';
+/** manual = kcal informadas direto (ex.: valor do relógio ou de outra atividade). */
+export type WorkoutKind = 'musculacao' | 'esteira' | 'futebol' | 'manual';
 
 export interface Workout {
   id: string;
   date: string;
   kind: WorkoutKind;
+  /** Descrição opcional (treino manual). */
+  label?: string;
   minutes: number;
   segments?: Segment[];
   km?: number;

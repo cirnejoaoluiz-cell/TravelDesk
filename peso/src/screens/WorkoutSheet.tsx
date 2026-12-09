@@ -1,11 +1,17 @@
 import { useState } from 'react';
-import { Button, Field, NumInput, Segmented, Sheet } from '../components/ui';
+import { Button, Field, NumInput, Segmented, Sheet, inputCls } from '../components/ui';
 import { MET, intervalSegments, metKcal, treadmillMet, treadmillSummary, weightOn } from '../lib/calc';
 import { fmt0, fmt1, fmt2, uid } from '../lib/format';
 import { useStore } from '../lib/store';
 import type { Segment, Workout, WorkoutKind } from '../lib/types';
 
-export const WORKOUT_LABEL: Record<WorkoutKind, string> = { musculacao: 'Musculação', esteira: 'Esteira', futebol: 'Futebol' };
+export const WORKOUT_LABEL: Record<WorkoutKind, string> = { musculacao: 'Musculação', esteira: 'Esteira', futebol: 'Futebol', manual: 'Kcal' };
+const WORKOUT_KINDS: WorkoutKind[] = ['musculacao', 'esteira', 'futebol', 'manual'];
+
+/** Nome do treino para listas. */
+export function workoutTitle(w: Workout): string {
+  return w.kind === 'manual' ? w.label || 'Gasto informado' : WORKOUT_LABEL[w.kind];
+}
 
 interface Row extends Segment { key: string }
 
@@ -18,7 +24,9 @@ export function WorkoutSheet({ date, workout, onClose }: { date: string; workout
   const { data, update } = useStore();
   const weight = workout?.weightKg ?? weightOn(data, date);
   const [kind, setKind] = useState<WorkoutKind>(workout?.kind ?? 'musculacao');
-  const [minutes, setMinutes] = useState(workout && workout.kind !== 'esteira' ? workout.minutes : NaN);
+  const [minutes, setMinutes] = useState(workout && workout.kind !== 'esteira' && workout.minutes > 0 ? workout.minutes : NaN);
+  const [manualKcal, setManualKcal] = useState(workout?.kind === 'manual' ? workout.kcal : NaN);
+  const [label, setLabel] = useState(workout?.label ?? '');
   const [rows, setRows] = useState<Row[]>(
     workout?.segments?.map((s) => ({ ...s, key: uid() })) ?? [{ key: uid(), speed: NaN, minutes: NaN }],
   );
@@ -29,9 +37,9 @@ export function WorkoutSheet({ date, workout, onClose }: { date: string; workout
   const [targetKm, setTargetKm] = useState(10);
 
   const tm = treadmillSummary(rows, weight);
-  const simpleKcal = kind === 'esteira' ? 0 : metKcal(MET[kind], weight, minutes > 0 ? minutes : 0);
-  const kcal = kind === 'esteira' ? tm.kcal : simpleKcal;
-  const valid = kind === 'esteira' ? tm.minutes > 0 : minutes > 0;
+  const simpleKcal = kind === 'musculacao' || kind === 'futebol' ? metKcal(MET[kind], weight, minutes > 0 ? minutes : 0) : 0;
+  const kcal = kind === 'esteira' ? tm.kcal : kind === 'manual' ? (manualKcal > 0 ? manualKcal : 0) : simpleKcal;
+  const valid = kind === 'esteira' ? tm.minutes > 0 : kind === 'manual' ? manualKcal > 0 : minutes > 0;
 
   function generate(walk = walkMin, run = runMin) {
     setRows(intervalSegments(walk, run, walkSpeed, runSpeed, targetKm).map((s) => ({ ...s, key: uid() })));
@@ -44,7 +52,9 @@ export function WorkoutSheet({ date, workout, onClose }: { date: string; workout
             id: workout?.id ?? uid(), date, kind, weightKg: weight, kcal: tm.kcal, km: tm.km, minutes: tm.minutes,
             segments: rows.filter((r) => r.speed > 0 && r.minutes > 0).map(({ speed, minutes }) => ({ speed, minutes })),
           }
-        : { id: workout?.id ?? uid(), date, kind, weightKg: weight, kcal: simpleKcal, minutes };
+        : kind === 'manual'
+          ? { id: workout?.id ?? uid(), date, kind, weightKg: weight, kcal: manualKcal, minutes: minutes > 0 ? minutes : 0, label: label.trim() || undefined }
+          : { id: workout?.id ?? uid(), date, kind, weightKg: weight, kcal: simpleKcal, minutes };
     update((d) => ({ ...d, workouts: workout ? d.workouts.map((x) => (x.id === workout.id ? w : x)) : [...d.workouts, w] }));
     onClose();
   }
@@ -61,12 +71,24 @@ export function WorkoutSheet({ date, workout, onClose }: { date: string; workout
     <Sheet title={workout ? 'Editar treino' : 'Novo treino'} onClose={onClose}>
       <div className="space-y-4">
         <Segmented
-          options={(Object.keys(WORKOUT_LABEL) as WorkoutKind[]).map((v) => ({ value: v, label: WORKOUT_LABEL[v] }))}
+          options={WORKOUT_KINDS.map((v) => ({ value: v, label: WORKOUT_LABEL[v] }))}
           value={kind}
           onChange={setKind}
         />
 
-        {kind !== 'esteira' ? (
+        {kind === 'manual' ? (
+          <div className="space-y-3">
+            <Field label="Calorias gastas" hint="Use o valor do relógio, do aparelho ou de outra atividade.">
+              <NumInput value={manualKcal} onChange={setManualKcal} suffix="kcal" autoFocus />
+            </Field>
+            <Field label="Atividade (opcional)">
+              <input className={inputCls} value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Ex.: Bike, caminhada na rua, relógio" />
+            </Field>
+            <Field label="Duração (opcional)">
+              <NumInput value={minutes} onChange={setMinutes} suffix="min" />
+            </Field>
+          </div>
+        ) : kind !== 'esteira' ? (
           <div className="space-y-2">
             <Field label="Duração" hint={`${MET[kind]} MET × ${fmt1(weight)} kg × horas`}>
               <NumInput value={minutes} onChange={setMinutes} suffix="min" autoFocus />
