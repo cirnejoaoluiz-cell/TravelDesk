@@ -7,7 +7,7 @@ import { useStore } from '../lib/store';
 import type { Meal, WeighIn, Workout } from '../lib/types';
 import { MEAL_LABEL, MEAL_TYPES, MealSheet } from './MealSheet';
 import { WeightSheet } from './WeightSheet';
-import { WORKOUT_LABEL, WorkoutSheet } from './WorkoutSheet';
+import { WorkoutSheet, workoutTitle } from './WorkoutSheet';
 
 type Open =
   | { kind: 'meal'; meal?: Meal }
@@ -134,7 +134,7 @@ export function Today({ date, setDate }: { date: string; setDate: (d: string) =>
           {workouts.map((w) => (
             <button key={w.id} className="block w-full text-left" onClick={() => setOpen({ kind: 'workout', workout: w })}>
               <Card className="flex justify-between active:bg-slate-50 dark:active:bg-slate-800">
-                <span className="font-medium">{WORKOUT_LABEL[w.kind]} · {fmt0(w.minutes)} min{w.km ? ` · ${fmt2(w.km)} km` : ''}</span>
+                <span className="font-medium">{workoutTitle(w)}{w.minutes > 0 ? ` · ${fmt0(w.minutes)} min` : ''}{w.km ? ` · ${fmt2(w.km)} km` : ''}</span>
                 <span>{fmt0(w.kcal)} kcal</span>
               </Card>
             </button>

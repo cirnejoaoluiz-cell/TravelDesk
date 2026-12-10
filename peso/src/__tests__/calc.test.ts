@@ -57,6 +57,12 @@ describe('cálculos', () => {
     expect(w.daysLeft).toBe(6);
   });
 
+  it('treino com kcal informadas direto entra no exercício do dia', () => {
+    const d = empty();
+    d.workouts.push({ id: 'w', date: '2026-01-05', kind: 'manual', label: 'Bike', minutes: 0, kcal: 350, weightKg: 90 });
+    expect(dayBalance(d, '2026-01-05').exercise).toBe(350);
+  });
+
   it('média móvel de 7 dias', () => {
     const ma = movingAverage7([
       { id: 'a', date: '2026-01-01', kg: 90 },
